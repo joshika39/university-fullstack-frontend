@@ -1,0 +1,45 @@
+services:
+  frontend:
+    image: ghcr.io/joshika39/university-fullstack-frontend:latest
+    restart: unless-stopped
+    depends_on: [backend]
+    networks: [traefik, internal]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK}
+      - traefik.http.routers.fullstack-uni.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.fullstack-uni.entrypoints=${TRAEFIK_ENTRYPOINT}
+      - traefik.http.routers.fullstack-uni.tls=true
+      - traefik.http.services.fullstack-uni.loadbalancer.server.port=80
+
+  backend:
+    image: ghcr.io/joshika39/university-fullstack-backend:latest
+    restart: unless-stopped
+    depends_on: [db]
+    networks: [internal]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=cardtrader;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__Issuer: https://${DOMAIN}/
+      JwtSettings__Audience: https://${DOMAIN}/
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    networks: [internal]
+    environment:
+      POSTGRES_DB: cardtrader
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK}
+  internal:
+
+volumes:
+  db-data:
